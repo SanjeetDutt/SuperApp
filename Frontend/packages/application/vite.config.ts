@@ -3,6 +3,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+    server: {
+        proxy: {
+            '/api': {
+                target: process.env.VITE_DEV_PROXY_TARGET ?? 'http://localhost:8080',
+                changeOrigin: true,
+            },
+        },
+    },
     plugins: [
         react(),
         VitePWA({
@@ -13,6 +21,21 @@ export default defineConfig({
                 globPatterns: ['**/*.{js,css,html,svg,woff,woff2,json}'],
                 navigateFallback: '/index.html',
                 runtimeCaching: [
+                    {
+                        urlPattern: /\/api\/v1\/web-watch/i,
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'webwatch-api',
+                            networkTimeoutSeconds: 5,
+                            expiration: {
+                                maxEntries: 20,
+                                maxAgeSeconds: 60 * 60 * 24,
+                            },
+                            cacheableResponse: {
+                                statuses: [0, 200],
+                            },
+                        },
+                    },
                     {
                         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
                         handler: 'StaleWhileRevalidate',

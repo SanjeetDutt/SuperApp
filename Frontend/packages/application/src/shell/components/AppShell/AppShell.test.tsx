@@ -1,9 +1,22 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import { SEEDED_MONITORS } from '@superapp/integration';
 import { createAppStore } from '../../../store/store';
 import { setOfflineStatus, setSwUpdateReady } from '../../store/shell.slice';
 import { AppShell } from './AppShell';
+
+vi.mock('../../../../../webwatch/src/services/webwatchService', () => ({
+    webWatchService: {
+        fetchMonitors: vi.fn(async () => SEEDED_MONITORS.map((item) => ({ ...item }))),
+        createMonitor: vi.fn(),
+        updateMonitor: vi.fn(),
+        deleteMonitor: vi.fn(),
+        markMonitorSeen: vi.fn(),
+        pauseMonitor: vi.fn(),
+        resumeMonitor: vi.fn(),
+    },
+}));
 
 function renderShell(initialPath = '/') {
     const store = createAppStore();
@@ -29,7 +42,7 @@ describe('AppShell', () => {
         const { store } = renderShell('/');
 
         expect(await screen.findByText('WebWatch')).toBeInTheDocument();
-        expect(screen.getByText('3')).toBeInTheDocument();
+        expect(await screen.findByText('3')).toBeInTheDocument();
 
         // Toggle dark theme in shell
         fireEvent.click(screen.getByRole('switch', { name: /toggle dark theme/i }));

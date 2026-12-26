@@ -1,9 +1,7 @@
-import {
-    LocalStorageAdapter,
-    LocalWebWatchService,
-    type IWebWatchService,
-} from '@superapp/integration';
+import { HttpApiGateway, HttpWebWatchService, type IWebWatchService } from '@superapp/integration';
 
-export const webWatchService: IWebWatchService = new LocalWebWatchService(
-    new LocalStorageAdapter()
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() ?? '';
+
+export const webWatchService: IWebWatchService = new HttpWebWatchService(
+    new HttpApiGateway(apiBaseUrl)
 );

@@ -3,5 +3,5 @@
     "compilerOptions": {
         "types": ["vitest/globals", "@testing-library/jest-dom", "vite-plugin-pwa/client"]
     },
-    "include": ["src", "../common/src/types/less.d.ts"]
+    "include": ["src", "../common/src/types/less.d.ts", "../webwatch/src/types/vite-env.d.ts"]
 }

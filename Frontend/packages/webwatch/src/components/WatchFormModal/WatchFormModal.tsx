@@ -13,6 +13,8 @@ export interface WatchFormModalProps {
     editingMonitor: IMonitorRecord | null;
     existingMonitors: IMonitorRecord[];
     secondsRemaining: number;
+    isSubmitting?: boolean;
+    serverError?: string | null;
     onClose: () => void;
     onSave: (payload: IMonitorPayload, editingId: string | null) => void;
 }
@@ -28,6 +30,8 @@ export const WatchFormModal = ({
     editingMonitor,
     existingMonitors,
     secondsRemaining,
+    isSubmitting = false,
+    serverError = null,
     onClose,
     onSave,
 }: WatchFormModalProps) => {
@@ -151,6 +155,10 @@ export const WatchFormModal = ({
     };
 
     const isEdit = editingMonitor !== null;
+    let submitLabel = isEdit ? 'Update Monitor' : 'Save Monitor';
+    if (isSubmitting) {
+        submitLabel = isEdit ? 'Updating...' : 'Saving...';
+    }
 
     return (
         <Modal
@@ -203,12 +211,19 @@ export const WatchFormModal = ({
                     </div>
                 </div>
 
+                {serverError && (
+                    <div role="alert" className={styles.serverError}>
+                        <Icon name="error" size="md" />
+                        <span>{serverError}</span>
+                    </div>
+                )}
+
                 <footer className={styles.footer}>
-                    <Button variant="tertiary" onClick={onClose}>
+                    <Button variant="tertiary" disabled={isSubmitting} onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button type="submit" variant="primary" disabled={!canSubmit}>
-                        {isEdit ? 'Update Monitor' : 'Save Monitor'}
+                    <Button type="submit" variant="primary" disabled={!canSubmit || isSubmitting}>
+                        {submitLabel}
                     </Button>
                 </footer>
             </form>

@@ -1,9 +1,23 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
+import { ApiError, SEEDED_MONITORS } from '@superapp/integration';
+import { webWatchService } from '../../services/webwatchService';
 import { webWatchReducer } from '../../store/webwatch.slice';
 import { WebWatchView } from './WebWatchView';
+
+vi.mock('../../services/webwatchService', () => ({
+    webWatchService: {
+        fetchMonitors: vi.fn(),
+        createMonitor: vi.fn(),
+        updateMonitor: vi.fn(),
+        deleteMonitor: vi.fn(),
+        markMonitorSeen: vi.fn(),
+        pauseMonitor: vi.fn(),
+        resumeMonitor: vi.fn(),
+    },
+}));
 
 function renderWebWatch(onNotify = vi.fn()) {
     const store = configureStore({
@@ -25,10 +39,23 @@ function renderWebWatch(onNotify = vi.fn()) {
 
 describe('WebWatchView', () => {
     beforeEach(() => {
-        localStorage.clear();
+        vi.resetAllMocks();
     });
 
-    it('filters by KPI tiles and search, falls back to initials on favicon error, and runs actions', async () => {
+    it('loads monitors from API, filters, handles actions, and notifies on future features', async () => {
+        const mockedService = vi.mocked(webWatchService);
+        let records = SEEDED_MONITORS.map((item) => ({ ...item }));
+        mockedService.fetchMonitors.mockImplementation(async () => records.map((r) => ({ ...r })));
+        mockedService.markMonitorSeen.mockImplementation(async (id) => {
+            records = records.map((r) => (r.id === id ? { ...r, status: 'no_changes' } : r));
+        });
+        mockedService.pauseMonitor.mockImplementation(async (id) => {
+            records = records.map((r) => (r.id === id ? { ...r, paused: true } : r));
+        });
+        mockedService.deleteMonitor.mockImplementation(async (id) => {
+            records = records.filter((r) => r.id !== id);
+        });
+
         const { onNotify } = renderWebWatch();
 
         expect(await screen.findByText('Linear Changelog')).toBeInTheDocument();
@@ -69,6 +96,7 @@ describe('WebWatchView', () => {
         if (!firstBtn) throw new Error('Expected Mark as Seen button');
         fireEvent.click(firstBtn);
         await waitFor(() => {
+            expect(mockedService.markMonitorSeen).toHaveBeenCalledWith('m1');
             expect(onNotify).toHaveBeenCalledWith(
                 'Marked Linear Changelog as seen',
                 'info',
@@ -76,34 +104,59 @@ describe('WebWatchView', () => {
             );
         });
 
-        // Reset & Recheck confirmation modal
+        // Future feature: Reset & Recheck shows not implemented message
         fireEvent.click(
             screen.getByRole('button', { name: 'Reset and recheck OpenAI Status API' })
         );
-        const resetDialog = await screen.findByRole('alertdialog');
-        fireEvent.click(within(resetDialog).getByRole('button', { name: /reset & recheck/i }));
-        await waitFor(() => {
-            expect(onNotify).toHaveBeenCalledWith(
-                'Reset OpenAI Status API to No Changes',
-                'info',
-                'bottom-left'
-            );
-        });
+        expect(onNotify).toHaveBeenCalledWith(
+            'This feature is not implemented yet.',
+            'info',
+            'bottom-left'
+        );
 
-        // Trigger Cron modal
+        // Future feature: Next Check manual cron trigger shows not implemented message
         fireEvent.click(screen.getByRole('button', { name: /next check/i }));
-        const cronDialog = await screen.findByRole('dialog');
-        fireEvent.click(within(cronDialog).getByRole('button', { name: 'Trigger Now' }));
+        expect(onNotify).toHaveBeenCalledWith(
+            'This feature is not implemented yet.',
+            'info',
+            'bottom-left'
+        );
+
+        // Pause monitor calls pause endpoint
+        fireEvent.click(screen.getByRole('button', { name: 'Pause Linear Changelog' }));
         await waitFor(() => {
-            expect(onNotify).toHaveBeenCalledWith(
-                'Triggered cron check for all active monitors',
-                'info',
-                'bottom-left'
-            );
+            expect(mockedService.pauseMonitor).toHaveBeenCalledWith('m1');
         });
 
         // Delete monitor
         fireEvent.click(screen.getByRole('button', { name: 'Delete Cloudflare Pricing' }));
         expect(await screen.findByText('6 sites')).toBeInTheDocument();
+        expect(mockedService.deleteMonitor).toHaveBeenCalledWith('m6');
+    });
+
+    it('renders fetch error banner with retry action and shows Never checked for null lastRun', async () => {
+        const mockedService = vi.mocked(webWatchService);
+        mockedService.fetchMonitors
+            .mockRejectedValueOnce(new ApiError('Gateway unavailable', 503))
+            .mockResolvedValueOnce([
+                {
+                    id: 'u1',
+                    label: 'New Endpoint',
+                    url: 'https://new.example.com',
+                    status: 'no_changes',
+                    lastRun: null,
+                    lastSeen: null,
+                    lastChecked: 'Never',
+                    paused: false,
+                },
+            ]);
+
+        renderWebWatch();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Gateway unavailable');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('New Endpoint')).toBeInTheDocument();
+        expect(screen.getAllByText('Never checked').length).toBeGreaterThan(0);
     });
 });

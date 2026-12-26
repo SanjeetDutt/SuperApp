@@ -49,6 +49,18 @@
     color: var(--text-primary);
 }
 
+.serverError {
+    display: flex;
+    align-items: flex-start;
+    gap: @space-sm;
+    padding: @space-md;
+    border-radius: @radius-md;
+    border: @border-thin solid var(--status-danger);
+    background-color: var(--status-danger-tint);
+    color: var(--status-on-danger-tint);
+    .type-body-sm();
+}
+
 .footer {
     display: flex;
     align-items: center;

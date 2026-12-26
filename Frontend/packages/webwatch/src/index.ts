@@ -2,22 +2,22 @@ export { WebWatchView } from './components/WebWatchView';
 export type { WebWatchViewProps } from './components/WebWatchView';
 export {
     CRON_CYCLE_SECONDS,
+    clearWebWatchError,
     createMonitorThunk,
     deleteMonitorThunk,
     fetchMonitorsThunk,
     markMonitorSeenThunk,
-    resetMonitorThunk,
+    pauseMonitorThunk,
+    resumeMonitorThunk,
     selectChangesDetectedCount,
     setActiveFilter,
     setMonitorSearchQuery,
     tickCountdown,
-    toggleMonitorPauseThunk,
-    triggerCronCheckThunk,
     updateMonitorThunk,
     webWatchReducer,
     webWatchSlice,
 } from './store/webwatch.slice';
-export type { WebWatchState } from './store/webwatch.slice';
+export type { IWebWatchThunkError, WebWatchState } from './store/webwatch.slice';
 export type {
     IMonitorPayload,
     IMonitorRecord,

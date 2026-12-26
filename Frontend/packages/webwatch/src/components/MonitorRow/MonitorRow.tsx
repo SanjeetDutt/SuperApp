@@ -5,6 +5,7 @@ import styles from './MonitorRow.module.less';
 
 export interface MonitorRowProps {
     monitor: IMonitorRecord;
+    isPending?: boolean;
     onMarkSeen: (id: string) => void;
     onRequestReset: (monitor: IMonitorRecord) => void;
     onTogglePause: (id: string) => void;
@@ -35,6 +36,7 @@ const STATUS_META: Record<
 
 export const MonitorRow = ({
     monitor,
+    isPending = false,
     onMarkSeen,
     onRequestReset,
     onTogglePause,
@@ -43,6 +45,10 @@ export const MonitorRow = ({
 }: MonitorRowProps) => {
     const statusMeta = STATUS_META[monitor.status];
     const isSeen = monitor.status === 'no_changes';
+    const lastCheckedLabel =
+        monitor.lastRun === null || monitor.lastChecked === 'Never'
+            ? 'Never checked'
+            : `Last checked ${monitor.lastChecked}`;
 
     return (
         <article className={styles.card}>
@@ -70,17 +76,17 @@ export const MonitorRow = ({
 
             <div className={styles.mobileMetaRow}>
                 <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-                <span className={styles.timestamp}>Last checked {monitor.lastChecked}</span>
+                <span className={styles.timestamp}>{lastCheckedLabel}</span>
             </div>
 
             <div className={styles.desktopTimestamp}>
-                <span className={styles.timestamp}>Last checked {monitor.lastChecked}</span>
+                <span className={styles.timestamp}>{lastCheckedLabel}</span>
             </div>
 
             <footer className={styles.footer}>
                 <Button
                     variant="secondary"
-                    disabled={isSeen}
+                    disabled={isSeen || isPending}
                     onClick={() => onMarkSeen(monitor.id)}
                     className={styles.seenButton}
                 >
@@ -99,6 +105,7 @@ export const MonitorRow = ({
 
                     <Button
                         variant="icon"
+                        disabled={isPending}
                         aria-label={`${monitor.paused ? 'Resume' : 'Pause'} ${monitor.label}`}
                         title={monitor.paused ? 'Resume' : 'Pause'}
                         onClick={() => onTogglePause(monitor.id)}
@@ -108,6 +115,7 @@ export const MonitorRow = ({
 
                     <Button
                         variant="icon"
+                        disabled={isPending}
                         aria-label={`Edit ${monitor.label}`}
                         title="Edit"
                         onClick={() => onEdit(monitor)}
@@ -117,6 +125,7 @@ export const MonitorRow = ({
 
                     <Button
                         variant="icon"
+                        disabled={isPending}
                         aria-label={`Delete ${monitor.label}`}
                         title="Delete"
                         onClick={() => onDelete(monitor.id)}

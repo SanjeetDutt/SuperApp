@@ -13,6 +13,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Linear Changelog',
         url: 'https://linear.app/changelog',
         status: 'changed',
+        lastRun: '2026-12-26T03:00:00Z',
+        lastSeen: null,
         lastChecked: '4m ago',
         paused: false,
     },
@@ -21,6 +23,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Stripe API Upgrades',
         url: 'https://stripe.com/docs/upgrades',
         status: 'changed',
+        lastRun: '2026-12-26T02:52:00Z',
+        lastSeen: null,
         lastChecked: '12m ago',
         paused: false,
     },
@@ -29,6 +33,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Raycast Releases',
         url: 'https://www.raycast.com/changelog',
         status: 'changed',
+        lastRun: '2026-12-26T02:45:00Z',
+        lastSeen: null,
         lastChecked: '19m ago',
         paused: false,
     },
@@ -37,6 +43,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Vercel Status',
         url: 'https://www.vercel-status.com',
         status: 'no_changes',
+        lastRun: '2026-12-26T03:02:00Z',
+        lastSeen: '2026-12-26T03:03:00Z',
         lastChecked: '2m ago',
         paused: false,
     },
@@ -45,6 +53,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Tailwind CSS Blog',
         url: 'https://tailwindcss.com/blog',
         status: 'no_changes',
+        lastRun: '2026-12-26T02:26:00Z',
+        lastSeen: '2026-12-26T02:30:00Z',
         lastChecked: '38m ago',
         paused: false,
     },
@@ -53,6 +63,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'Cloudflare Pricing',
         url: 'https://www.cloudflare.com/plans',
         status: 'no_changes',
+        lastRun: '2026-12-24T03:00:00Z',
+        lastSeen: '2026-12-24T04:00:00Z',
         lastChecked: '2d ago',
         paused: true,
     },
@@ -61,6 +73,8 @@ export const SEEDED_MONITORS: readonly IMonitorRecord[] = [
         label: 'OpenAI Status API',
         url: 'https://status.openai.com/api/v2',
         status: 'error',
+        lastRun: '2026-12-26T03:03:00Z',
+        lastSeen: null,
         lastChecked: '1m ago',
         paused: false,
     },
@@ -89,37 +103,27 @@ export class LocalWebWatchService implements IWebWatchService {
         return this.readAll();
     }
 
-    public async createMonitor(payload: IMonitorPayload): Promise<IMonitorRecord> {
+    public async createMonitor(payload: IMonitorPayload): Promise<void> {
         const current = this.readAll();
         const created: IMonitorRecord = {
             id: `m${Date.now()}`,
             label: payload.label.trim(),
             url: payload.url.trim(),
             status: 'no_changes',
-            lastChecked: 'Just now',
+            lastRun: null,
+            lastSeen: null,
+            lastChecked: 'Never',
             paused: false,
         };
         this.writeAll([created, ...current]);
-        return created;
     }
 
-    public async updateMonitor(id: string, payload: IMonitorPayload): Promise<IMonitorRecord> {
-        const current = this.readAll();
-        let updatedRecord: IMonitorRecord | null = null;
-        const next = current.map((item) => {
-            if (item.id !== id) return item;
-            updatedRecord = {
-                ...item,
-                label: payload.label.trim(),
-                url: payload.url.trim(),
-            };
-            return updatedRecord;
-        });
-        if (!updatedRecord) {
-            throw new Error(`Monitor ${id} not found`);
-        }
-        this.writeAll(next);
-        return updatedRecord;
+    public async updateMonitor(id: string, payload: IMonitorPayload): Promise<void> {
+        this.mutateMonitor(id, (item) => ({
+            ...item,
+            label: payload.label.trim(),
+            url: payload.url.trim(),
+        }));
     }
 
     public async deleteMonitor(id: string): Promise<void> {
@@ -127,46 +131,33 @@ export class LocalWebWatchService implements IWebWatchService {
         this.writeAll(current.filter((item) => item.id !== id));
     }
 
-    public async markMonitorSeen(id: string): Promise<IMonitorRecord> {
-        return this.mutateMonitor(id, (item) => ({ ...item, status: 'no_changes' }));
-    }
-
-    public async resetMonitor(id: string): Promise<IMonitorRecord> {
-        return this.mutateMonitor(id, (item) => ({
+    public async markMonitorSeen(id: string): Promise<void> {
+        this.mutateMonitor(id, (item) => ({
             ...item,
             status: 'no_changes',
-            lastChecked: 'Just now',
+            lastSeen: new Date().toISOString(),
         }));
     }
 
-    public async toggleMonitorPause(id: string): Promise<IMonitorRecord> {
-        return this.mutateMonitor(id, (item) => ({ ...item, paused: !item.paused }));
+    public async pauseMonitor(id: string): Promise<void> {
+        this.mutateMonitor(id, (item) => ({ ...item, paused: true }));
     }
 
-    public async triggerCronCheck(): Promise<IMonitorRecord[]> {
-        const current = this.readAll();
-        const next = current.map((item) =>
-            item.paused ? item : { ...item, lastChecked: 'Just now' }
-        );
-        this.writeAll(next);
-        return next;
+    public async resumeMonitor(id: string): Promise<void> {
+        this.mutateMonitor(id, (item) => ({ ...item, paused: false }));
     }
 
-    private mutateMonitor(
-        id: string,
-        updater: (record: IMonitorRecord) => IMonitorRecord
-    ): IMonitorRecord {
+    private mutateMonitor(id: string, updater: (record: IMonitorRecord) => IMonitorRecord): void {
         const current = this.readAll();
-        let mutated: IMonitorRecord | null = null;
+        let found = false;
         const next = current.map((item) => {
             if (item.id !== id) return item;
-            mutated = updater(item);
-            return mutated;
+            found = true;
+            return updater(item);
         });
-        if (!mutated) {
+        if (!found) {
             throw new Error(`Monitor ${id} not found`);
         }
         this.writeAll(next);
-        return mutated;
     }
 }

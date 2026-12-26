@@ -1,5 +1,11 @@
-import type { IMonitorPayload, IMonitorRecord, MonitorStatus } from '@superapp/integration';
+import {
+    formatRelativeTime,
+    type IMonitorPayload,
+    type IMonitorRecord,
+    type MonitorStatus,
+} from '@superapp/integration';
 
+export { formatRelativeTime as formatLastChecked };
 export type { IMonitorPayload, IMonitorRecord, MonitorStatus };
 
 export type KpiFilter = 'all' | 'changed' | 'error';

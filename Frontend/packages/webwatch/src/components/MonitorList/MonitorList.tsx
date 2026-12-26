@@ -4,6 +4,7 @@ import styles from './MonitorList.module.less';
 
 export interface MonitorListProps {
     monitors: IMonitorRecord[];
+    pendingIds?: string[];
     onMarkSeen: (id: string) => void;
     onRequestReset: (monitor: IMonitorRecord) => void;
     onTogglePause: (id: string) => void;
@@ -13,6 +14,7 @@ export interface MonitorListProps {
 
 export const MonitorList = ({
     monitors,
+    pendingIds = [],
     onMarkSeen,
     onRequestReset,
     onTogglePause,
@@ -36,6 +38,7 @@ export const MonitorList = ({
                         <MonitorRow
                             key={monitor.id}
                             monitor={monitor}
+                            isPending={pendingIds.includes(monitor.id)}
                             onMarkSeen={onMarkSeen}
                             onRequestReset={onRequestReset}
                             onTogglePause={onTogglePause}

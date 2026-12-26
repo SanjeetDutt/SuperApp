@@ -86,4 +86,23 @@ describe('WatchFormModal', () => {
         expect(within(dialog).getByLabelText('Target URL')).toHaveValue(first.url);
         expect(within(dialog).getByRole('button', { name: 'Update Monitor' })).toBeEnabled();
     });
+
+    it('renders server error banner and disables buttons while submitting', () => {
+        render(
+            <WatchFormModal
+                isOpen
+                editingMonitor={null}
+                existingMonitors={[...SEEDED_MONITORS]}
+                secondsRemaining={100}
+                isSubmitting
+                serverError="Website label already exists."
+                onClose={vi.fn()}
+                onSave={vi.fn()}
+            />
+        );
+
+        expect(screen.getByRole('alert')).toHaveTextContent('Website label already exists.');
+        expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    });
 });

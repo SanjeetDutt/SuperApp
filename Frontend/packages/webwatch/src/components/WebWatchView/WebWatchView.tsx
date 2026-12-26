@@ -1,19 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon, PageContainer, SkeletonLoader, StickyTopBar } from '@superapp/common';
+import { Button, Icon, PageContainer, SkeletonLoader, StickyTopBar } from '@superapp/common';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
     createMonitorThunk,
     deleteMonitorThunk,
     fetchMonitorsThunk,
     markMonitorSeenThunk,
-    resetMonitorThunk,
+    pauseMonitorThunk,
+    resumeMonitorThunk,
     setActiveFilter,
     setMonitorSearchQuery,
     tickCountdown,
-    toggleMonitorPauseThunk,
-    triggerCronCheckThunk,
     updateMonitorThunk,
+    type IWebWatchThunkError,
 } from '../../store/webwatch.slice';
 import type { IMonitorPayload, IMonitorRecord } from '../../types/webwatch.types';
 import { KpiSummaryCard } from '../KpiSummaryCard';
@@ -21,8 +21,24 @@ import styles from './WebWatchView.module.less';
 
 const LazyMonitorList = lazy(() => import('../MonitorList/MonitorList'));
 const LazyWatchFormModal = lazy(() => import('../WatchFormModal/WatchFormModal'));
-const LazyCronTriggerModal = lazy(() => import('../CronTriggerModal/CronTriggerModal'));
-const LazyResetMonitorModal = lazy(() => import('../ResetMonitorModal/ResetMonitorModal'));
+
+const NOT_IMPLEMENTED_MESSAGE = 'This feature is not implemented yet.';
+
+function formatThunkErrorMessage(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'message' in error) {
+        const candidate = error as IWebWatchThunkError;
+        if (Array.isArray(candidate.fieldErrors) && candidate.fieldErrors.length > 0) {
+            return candidate.fieldErrors.map((detail) => detail.message).join(' ');
+        }
+        if (typeof candidate.message === 'string' && candidate.message.length > 0) {
+            return candidate.message;
+        }
+    }
+    if (error instanceof Error && error.message.length > 0) {
+        return error.message;
+    }
+    return fallback;
+}
 
 export interface WebWatchViewProps {
     isDark: boolean;
@@ -39,14 +55,20 @@ export const WebWatchView = ({
 }: WebWatchViewProps) => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { monitors, activeFilter, searchQuery, secondsRemaining } = useAppSelector(
-        (state) => state.webwatch
-    );
+    const {
+        monitors,
+        activeFilter,
+        searchQuery,
+        secondsRemaining,
+        loading,
+        isSubmitting,
+        pendingIds,
+        error,
+    } = useAppSelector((state) => state.webwatch);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingMonitor, setEditingMonitor] = useState<IMonitorRecord | null>(null);
-    const [isCronOpen, setIsCronOpen] = useState(false);
-    const [pendingReset, setPendingReset] = useState<IMonitorRecord | null>(null);
+    const [formServerError, setFormServerError] = useState<string | null>(null);
 
     useEffect(() => {
         void dispatch(fetchMonitorsThunk());
@@ -86,33 +108,62 @@ export const WebWatchView = ({
         }
     };
 
-    const handleSaveMonitor = async (payload: IMonitorPayload, editingId: string | null) => {
-        if (editingId) {
-            await dispatch(updateMonitorThunk({ id: editingId, payload }));
-            onNotify(`Updated ${payload.label.trim()}`, 'info', 'bottom-left');
-        } else {
-            await dispatch(createMonitorThunk(payload));
-            onNotify(`Added ${payload.label.trim()}`, 'info', 'bottom-left');
-        }
+    const handleCloseForm = () => {
         setIsFormOpen(false);
         setEditingMonitor(null);
+        setFormServerError(null);
+    };
+
+    const handleSaveMonitor = async (payload: IMonitorPayload, editingId: string | null) => {
+        setFormServerError(null);
+        try {
+            if (editingId) {
+                await dispatch(updateMonitorThunk({ id: editingId, payload })).unwrap();
+                onNotify(`Updated ${payload.label.trim()}`, 'info', 'bottom-left');
+            } else {
+                await dispatch(createMonitorThunk(payload)).unwrap();
+                onNotify(`Added ${payload.label.trim()}`, 'info', 'bottom-left');
+            }
+            handleCloseForm();
+        } catch (err) {
+            setFormServerError(formatThunkErrorMessage(err, 'Unable to save website monitor.'));
+        }
     };
 
     const handleMarkSeen = async (id: string) => {
         const target = monitors.find((m) => m.id === id);
-        await dispatch(markMonitorSeenThunk(id));
-        if (target) {
-            onNotify(`Marked ${target.label} as seen`, 'info', 'bottom-left');
+        try {
+            await dispatch(markMonitorSeenThunk(id)).unwrap();
+            if (target) {
+                onNotify(`Marked ${target.label} as seen`, 'info', 'bottom-left');
+            }
+        } catch (err) {
+            onNotify(
+                formatThunkErrorMessage(err, 'Failed to mark monitor as seen.'),
+                'error',
+                'bottom-left'
+            );
         }
     };
 
     const handleTogglePause = async (id: string) => {
         const target = monitors.find((m) => m.id === id);
-        await dispatch(toggleMonitorPauseThunk(id));
-        if (target) {
+        if (!target) return;
+        try {
+            if (target.paused) {
+                await dispatch(resumeMonitorThunk(id)).unwrap();
+                onNotify(`Resumed ${target.label}`, 'info', 'bottom-left');
+            } else {
+                await dispatch(pauseMonitorThunk(id)).unwrap();
+                onNotify(`Paused ${target.label}`, 'info', 'bottom-left');
+            }
+        } catch (err) {
             onNotify(
-                `${target.paused ? 'Resumed' : 'Paused'} ${target.label}`,
-                'info',
+                formatThunkErrorMessage(
+                    err,
+                    `Failed to ${target.paused ? 'resume' : 'pause'} monitor.`
+                ),
+                'error',
                 'bottom-left'
             );
         }
@@ -120,23 +171,22 @@ export const WebWatchView = ({
 
     const handleDelete = async (id: string) => {
         const target = monitors.find((m) => m.id === id);
-        await dispatch(deleteMonitorThunk(id));
-        if (target) {
-            onNotify(`Removed ${target.label}`, 'info', 'bottom-left');
+        try {
+            await dispatch(deleteMonitorThunk(id)).unwrap();
+            if (target) {
+                onNotify(`Removed ${target.label}`, 'info', 'bottom-left');
+            }
+        } catch (err) {
+            onNotify(
+                formatThunkErrorMessage(err, 'Failed to delete monitor.'),
+                'error',
+                'bottom-left'
+            );
         }
     };
 
-    const handleConfirmReset = async () => {
-        if (!pendingReset) return;
-        await dispatch(resetMonitorThunk(pendingReset.id));
-        onNotify(`Reset ${pendingReset.label} to No Changes`, 'info', 'bottom-left');
-        setPendingReset(null);
-    };
-
-    const handleConfirmCron = async () => {
-        await dispatch(triggerCronCheckThunk());
-        setIsCronOpen(false);
-        onNotify('Triggered cron check for all active monitors', 'info', 'bottom-left');
+    const handleFutureFeatureClick = () => {
+        onNotify(NOT_IMPLEMENTED_MESSAGE, 'info', 'bottom-left');
     };
 
     return (
@@ -167,33 +217,59 @@ export const WebWatchView = ({
                     searchQuery={searchQuery}
                     onFilterChange={(filter) => dispatch(setActiveFilter(filter))}
                     onSearchChange={(query) => dispatch(setMonitorSearchQuery(query))}
-                    onOpenCronModal={() => setIsCronOpen(true)}
+                    onOpenCronModal={handleFutureFeatureClick}
                 />
 
-                <Suspense fallback={<SkeletonLoader variant="webwatch" label="Loading monitors" />}>
-                    <LazyMonitorList
-                        monitors={filteredMonitors}
-                        onMarkSeen={(id) => {
-                            void handleMarkSeen(id);
-                        }}
-                        onRequestReset={setPendingReset}
-                        onTogglePause={(id) => {
-                            void handleTogglePause(id);
-                        }}
-                        onEdit={(monitor) => {
-                            setEditingMonitor(monitor);
-                            setIsFormOpen(true);
-                        }}
-                        onDelete={(id) => {
-                            void handleDelete(id);
-                        }}
-                    />
-                </Suspense>
+                {error && (
+                    <div role="alert" className={styles.errorBanner}>
+                        <div className={styles.errorMessage}>
+                            <Icon name="error" size="md" />
+                            <span>{error}</span>
+                        </div>
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                void dispatch(fetchMonitorsThunk());
+                            }}
+                        >
+                            Retry
+                        </Button>
+                    </div>
+                )}
+
+                {loading && monitors.length === 0 ? (
+                    <SkeletonLoader variant="webwatch" label="Loading monitors" />
+                ) : (
+                    <Suspense
+                        fallback={<SkeletonLoader variant="webwatch" label="Loading monitors" />}
+                    >
+                        <LazyMonitorList
+                            monitors={filteredMonitors}
+                            pendingIds={pendingIds}
+                            onMarkSeen={(id) => {
+                                void handleMarkSeen(id);
+                            }}
+                            onRequestReset={() => handleFutureFeatureClick()}
+                            onTogglePause={(id) => {
+                                void handleTogglePause(id);
+                            }}
+                            onEdit={(monitor) => {
+                                setFormServerError(null);
+                                setEditingMonitor(monitor);
+                                setIsFormOpen(true);
+                            }}
+                            onDelete={(id) => {
+                                void handleDelete(id);
+                            }}
+                        />
+                    </Suspense>
+                )}
             </PageContainer>
 
             <button
                 type="button"
                 onClick={() => {
+                    setFormServerError(null);
                     setEditingMonitor(null);
                     setIsFormOpen(true);
                 }}
@@ -210,33 +286,11 @@ export const WebWatchView = ({
                         editingMonitor={editingMonitor}
                         existingMonitors={monitors}
                         secondsRemaining={secondsRemaining}
-                        onClose={() => {
-                            setIsFormOpen(false);
-                            setEditingMonitor(null);
-                        }}
+                        isSubmitting={isSubmitting}
+                        serverError={formServerError}
+                        onClose={handleCloseForm}
                         onSave={(payload, editingId) => {
                             void handleSaveMonitor(payload, editingId);
-                        }}
-                    />
-                )}
-
-                {isCronOpen && (
-                    <LazyCronTriggerModal
-                        isOpen={isCronOpen}
-                        secondsRemaining={secondsRemaining}
-                        onClose={() => setIsCronOpen(false)}
-                        onConfirm={() => {
-                            void handleConfirmCron();
-                        }}
-                    />
-                )}
-
-                {pendingReset !== null && (
-                    <LazyResetMonitorModal
-                        monitor={pendingReset}
-                        onClose={() => setPendingReset(null)}
-                        onConfirm={() => {
-                            void handleConfirmReset();
                         }}
                     />
                 )}

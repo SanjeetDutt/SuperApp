@@ -18,38 +18,39 @@ class MemoryStorageAdapter implements IStorageAdapter {
 }
 
 describe('LocalWebWatchService', () => {
-    it('supports CRUD, seen/reset/pause mutations, and cron refresh', async () => {
+    it('supports CRUD and seen/pause/resume mutations', async () => {
         const service = new LocalWebWatchService(new MemoryStorageAdapter());
 
         const initial = await service.fetchMonitors();
         expect(initial).toHaveLength(7);
 
-        const created = await service.createMonitor({
+        await service.createMonitor({
             label: 'Figma Releases',
             url: 'https://www.figma.com/release-notes',
         });
+        const afterCreate = await service.fetchMonitors();
+        expect(afterCreate).toHaveLength(8);
+        const created = afterCreate[0];
+        if (!created) throw new Error('Expected created monitor');
         expect(created.status).toBe('no_changes');
-        expect((await service.fetchMonitors()).length).toBe(8);
+        expect(created.lastRun).toBeNull();
 
-        const updated = await service.updateMonitor(created.id, {
+        await service.updateMonitor(created.id, {
             label: 'Figma Changelog',
             url: 'https://www.figma.com/release-notes',
         });
-        expect(updated.label).toBe('Figma Changelog');
+        const updated = (await service.fetchMonitors()).find((m) => m.id === created.id);
+        expect(updated?.label).toBe('Figma Changelog');
 
-        const seen = await service.markMonitorSeen('m1');
-        expect(seen.status).toBe('no_changes');
+        await service.markMonitorSeen('m1');
+        const seen = (await service.fetchMonitors()).find((m) => m.id === 'm1');
+        expect(seen?.status).toBe('no_changes');
 
-        const reset = await service.resetMonitor('m7');
-        expect(reset.status).toBe('no_changes');
-        expect(reset.lastChecked).toBe('Just now');
+        await service.pauseMonitor('m1');
+        expect((await service.fetchMonitors()).find((m) => m.id === 'm1')?.paused).toBe(true);
 
-        const paused = await service.toggleMonitorPause('m1');
-        expect(paused.paused).toBe(true);
-
-        const afterCron = await service.triggerCronCheck();
-        const active = afterCron.find((m) => m.id === 'm2');
-        expect(active?.lastChecked).toBe('Just now');
+        await service.resumeMonitor('m1');
+        expect((await service.fetchMonitors()).find((m) => m.id === 'm1')?.paused).toBe(false);
 
         await service.deleteMonitor(created.id);
         expect((await service.fetchMonitors()).length).toBe(7);

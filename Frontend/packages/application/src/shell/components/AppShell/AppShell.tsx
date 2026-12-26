@@ -8,7 +8,7 @@ import {
     useNavigationType,
 } from 'react-router-dom';
 import { Button, ErrorBoundary, Icon, SkeletonLoader, Toast } from '@superapp/common';
-import { selectChangesDetectedCount } from '@superapp/webwatch';
+import { fetchMonitorsThunk, selectChangesDetectedCount } from '@superapp/webwatch';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { initServiceWorker } from '../../services/swLifecycle';
 import {
@@ -60,6 +60,10 @@ export const AppShell = ({ enableServiceWorker = true }: AppShellProps) => {
     useEffect(() => {
         prevPathRef.current = location.pathname;
     }, [location.pathname]);
+
+    useEffect(() => {
+        void dispatch(fetchMonitorsThunk());
+    }, [dispatch]);
 
     useEffect(() => {
         document.documentElement.classList.toggle('dark', isDark);

@@ -40,3 +40,4 @@ Refer to the following implementation table to know
 | No  | Objective             | Reference             |
 | --- | --------------------- | --------------------- |
 | 1   | Initial project setup | [[001_initial_setup]] |
+| 2   | WebWatch API integration | [[002_webwatch_api_integration]] |

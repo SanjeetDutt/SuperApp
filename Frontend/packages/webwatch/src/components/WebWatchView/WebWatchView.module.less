@@ -23,6 +23,30 @@
     color: var(--text-secondary);
 }
 
+.errorBanner {
+    display: flex;
+    flex-direction: column;
+    gap: @space-md;
+    padding: @space-md;
+    border-radius: @radius-md;
+    border: @border-thin solid var(--status-danger);
+    background-color: var(--status-danger-tint);
+    color: var(--status-on-danger-tint);
+    .type-body-sm();
+
+    @media (min-width: @bp-md) {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}
+
+.errorMessage {
+    display: flex;
+    align-items: center;
+    gap: @space-sm;
+}
+
 .fab {
     position: fixed;
     right: @space-lg;
