@@ -38,7 +38,7 @@ A single unified card combining interactive status KPIs, cron trigger, and searc
   - **Desktop:** 4-column KPI row above the full-width search bar.
 
 #### 3. Monitored Websites List (Watched Endpoints)
-Displays the filtered list of watched sites with a live count (`N sites`) and an empty state when no monitors match:
+Displays the filtered list of watched sites with a live count (`N sites`) from API [[Get All Non-Deleted Websites with Latest Crawl History]] and an empty state when no monitors match:
 
 - **Site Logo / Favicon:**
   - Dynamically loads the site's live favicon (`<origin>/favicon.ico`).
@@ -58,10 +58,13 @@ Displays the filtered list of watched sites with a live count (`N sites`) and an
 
 - **Per-Monitor Actions:**
   - **Mark as Seen:** Primary row action button (disabled and labeled **Seen** when status is already `No Changes`). Clicking marks the record as seen and changes its status to `No Changes`.
+	  - API to be called [[Mark as seen a website]]
   - **Refresh (Reset & Recheck):** Opens a confirmation modal (**Reset & Recheck Monitor?**) that completely resets the monitor's details (timestamps and change state) and sets its status to `No Changes`.
   - **Pause / Resume:** Toggles whether the monitor is included in scheduled cron runs (`pause` / `play_arrow` icon).
+	  - API to be called [[Pause monitoring a website]]
   - **Edit:** Opens the Add/Edit Website Monitor modal pre-filled with the monitor's current label and target URL.
   - **Delete:** Removes the monitor from the list.
+	  - API to be called [[Delete a website]]
 
 #### 4. Add / Edit Website Monitor Modal
 A shared modal opened from either the floating **+ Add Website** button (Add mode) or a row's **Edit** button (Edit mode):
@@ -78,7 +81,9 @@ A shared modal opened from either the floating **+ Add Website** button (Add mod
 
 - **Behavior:**
   - **Add Mode:** Prepends a new monitor with status `No Changes`, `paused: false`, and `Last checked Just now`.
+	  - API to be called [[Add new website to monitor]]
   - **Edit Mode:** Updates the selected monitor's label, fallback initials, and target URL in place.
+	  - API to be called [[Update the details of a website]]
 
 #### 5. Responsive Breakpoints
 - **Mobile (`390px`):** Single-column stacked cards with 2×2 KPI tiles and row actions placed in a clean card footer below the status and timestamp.
