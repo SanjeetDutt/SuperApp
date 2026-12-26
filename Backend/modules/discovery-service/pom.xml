@@ -13,7 +13,7 @@
 
     <artifactId>discovery-service</artifactId>
     <name>Discovery Service</name>
-    <description>Netflix Eureka discovery registry for SuperAppAPI</description>
+    <description>Netflix Eureka discovery registry for SuperApp</description>
 
     <dependencies>
         <dependency>

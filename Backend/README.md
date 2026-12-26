@@ -1,6 +1,6 @@
-# SuperAppAPI — Spring Cloud Microservices Platform
+# SuperApp — Spring Cloud Microservices Platform
 
-SuperAppAPI is a stateless, database-per-service Spring Cloud microservices platform built with **Java 21**, **Spring Boot 3.4.x**, **Spring Cloud 2024.0.x**, **MySQL 8.4 LTS**, and **Redis 7**, compliant with the engineering standards in [GEMINI.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/GEMINI.md) and specifications in [docs/Requirements.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/docs/Requirements.md).
+SuperApp is a stateless, database-per-service Spring Cloud microservices platform built with **Java 21**, **Spring Boot 3.4.x**, **Spring Cloud 2024.0.x**, **MySQL 8.4 LTS**, and **Redis 7**, compliant with the engineering standards in [GEMINI.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/GEMINI.md) and specifications in [docs/Requirements.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/docs/Requirements.md).
 
 ---
 
@@ -32,7 +32,7 @@ Install the following tools before building or running the platform:
 ## 3. Repository Structure
 
 ```text
-SuperAppAPI/
+SuperApp/Backend/
 ├── pom.xml                          # Parent aggregator POM & BOM (Java 21, Spring Boot 3.4.5, Spring Cloud 2024.0.1)
 ├── docker-compose.yml               # Local backing infrastructure (MySQL 8.4 LTS, Redis 7, optional Zipkin)
 ├── .env.example                     # Environment variable template (never commit real secrets)
@@ -67,7 +67,7 @@ Copy-Item .env.example .env
 | Variable | Example / Default | Used By | Description |
 | --- | --- | --- | --- |
 | `CONFIG_SERVER_PORT` | `8888` | `config-service` | HTTP port for Config Server |
-| `CONFIG_GIT_URI` | `file:///D:/.../SuperAppAPI/config-repo` | `config-service` | Git repository URI containing configuration files |
+| `CONFIG_GIT_URI` | `file:///D:/.../SuperApp/Backend/config-repo` | `config-service` | Git repository URI containing configuration files |
 | `CONFIG_GIT_DEFAULT_LABEL` | `main` | `config-service` | Git branch/tag served by Config Server |
 | `CONFIG_SERVER_URI` | `http://localhost:8888` | All client services | Fail-fast bootstrap URL for Config Server |
 | `DISCOVERY_SERVER_PORT` | `8761` | `discovery-service` | Eureka server port |

@@ -16,7 +16,7 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>SuperAppAPI</name>
+    <name>SuperApp</name>
     <description>Spring Cloud microservices platform for SuperApp</description>
 
     <modules>

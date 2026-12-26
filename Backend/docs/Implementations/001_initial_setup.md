@@ -1,6 +1,6 @@
-# SuperAppAPI — Initial Setup & Architecture Implementation Plan
+# SuperApp — Initial Setup & Architecture Implementation Plan
 
-This document records the approved implementation plan and architecture for **SuperAppAPI** in `d:\Technology-Stack\Antigravity\SuperAppAPI`, aligned with:
+This document records the approved implementation plan and architecture for **SuperApp** in `d:\Technology-Stack\Antigravity\SuperAppAPI`, aligned with:
 - [GEMINI.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/GEMINI.md)
 - [Requirements.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/docs/Requirements.md)
 - [API Gateway.md](file:///d:/Technology-Stack/Antigravity/SuperAppAPI/docs/Services/API%20Gateway.md)

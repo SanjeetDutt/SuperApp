@@ -14,33 +14,27 @@ import org.springframework.data.repository.query.Param;
 public interface WebsiteRepository extends JpaRepository<Website, UUID> {
 
     @Query(
-            value = """
-                    WITH ranked_crawls AS (
-                        SELECT ch.website_id,
-                               ch.run_at,
-                               ch.seen_at,
-                               ch.status,
-                               ROW_NUMBER() OVER (
-                                   PARTITION BY ch.website_id
-                                   ORDER BY ch.run_at DESC, ch.id DESC
-                               ) AS row_num
-                        FROM crawl_history ch
-                    )
-                    SELECT BIN_TO_UUID(w.id) AS id,
-                           w.label AS label,
-                           w.URL AS url,
-                           w.is_paused AS isPaused,
-                           rc.run_at AS lastRun,
-                           rc.seen_at AS lastSeen,
-                           rc.status AS status
-                    FROM website w
-                    LEFT JOIN ranked_crawls rc
-                           ON rc.website_id = w.id AND rc.row_num = 1
-                    WHERE w.deleted_at IS NULL
-                    ORDER BY w.created_at DESC
-                    LIMIT :maxResults
-                    """,
-            nativeQuery = true
+        nativeQuery = true,
+        value = """
+        SELECT
+            BIN_TO_UUID(w.id)   AS id,
+            w.label             AS label,
+            w.URL               AS url,
+            w.is_paused         AS isPaused,
+            MAX(ch.run_at)      AS lastRun,
+            MAX(ch.seen_at)     AS lastSeen,   -- MAX ignores NULLs
+            CASE
+                WHEN SUM(ch.seen_at IS NULL AND ch.status = 'CHANGE_DETECTED') > 0 THEN 'CHANGE_DETECTED'
+                WHEN SUM(ch.seen_at IS NULL AND ch.status = 'ERROR')           > 0 THEN 'ERROR'
+                WHEN SUM(ch.seen_at IS NULL AND ch.status = 'NO_CHANGES')      > 0 THEN 'NO_CHANGES'
+            END                 AS status
+        FROM website w
+        LEFT JOIN crawl_history ch
+               ON ch.website_id = w.id
+        WHERE w.deleted_at IS NULL
+        GROUP BY w.id, w.label, w.URL, w.is_paused, w.created_at
+        ORDER BY w.created_at DESC;
+        """
     )
     List<WebsiteLatestCrawlProjection> findActiveWebsitesWithLatestCrawl(@Param("maxResults") int maxResults);
 
