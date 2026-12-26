@@ -1,0 +1,17 @@
+services:
+  crawler:
+    build: .
+    image: web-crawler:latest
+    init: true                  # proper signal handling / zombie reaping
+    restart: "no"               # run-once job; Jenkins decides when to run it again
+    shm_size: "1gb"             # Chromium needs more than Docker's 64 MB default /dev/shm
+    env_file: .env
+    environment:
+      DB_PATH: /data/crawler.db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets API_BASE_URL=http://host.docker.internal:3000 work on Linux
+    volumes:
+      - crawler-data:/data      # named volume: survives stop / rm / rebuild
+
+volumes:
+  crawler-data:
